@@ -1,5 +1,8 @@
 name: Windows pairing build
-on: [pull_request, workflow_dispatch]
+on:
+  push:
+    branches: ['feature/**']
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
