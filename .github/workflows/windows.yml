@@ -1,0 +1,28 @@
+name: Windows pairing build
+on: [pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  pairing:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet run --project Checks -c Release
+      - run: dotnet publish Forwarder/FleetLink.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+      - name: Launch the Windows app
+        shell: pwsh
+        run: |
+          $app = Start-Process publish/FleetLink.exe -PassThru
+          try {
+            if (-not $app.WaitForInputIdle(20000)) { throw "App did not open" }
+            $app.Refresh()
+            if ($app.MainWindowTitle -ne 'FleetLink Forwarder') { throw "Pairing window missing" }
+          } finally { if (-not $app.HasExited) { $app.Kill() } }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FleetLink-pairing-win-x64
+          path: publish/FleetLink.exe
+          retention-days: 7
