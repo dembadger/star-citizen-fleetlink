@@ -29,6 +29,13 @@ public partial class MainWindow : Window
         Closed += (_, _) => client.Dispose();
     }
 
+    protected override void OnContentRendered(EventArgs e)
+    {
+        base.OnContentRendered(e);
+        if (Environment.GetCommandLineArgs().Contains("--smoke-test", StringComparer.Ordinal))
+            Application.Current.Shutdown();
+    }
+
     private async Task Run(Func<Task> work)
     {
         if (busy) return;

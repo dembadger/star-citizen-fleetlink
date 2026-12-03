@@ -18,12 +18,13 @@ jobs:
       - name: Launch the Windows app
         shell: pwsh
         run: |
-          $app = Start-Process publish/FleetLink.exe -PassThru
+          $app = Start-Process publish/FleetLink.exe -ArgumentList '--smoke-test' -PassThru
           try {
-            if (-not $app.WaitForInputIdle(20000)) { throw "App did not open" }
-            $app.Refresh()
-            if ($app.MainWindowTitle -ne 'FleetLink Forwarder') { throw "Pairing window missing" }
-          } finally { if (-not $app.HasExited) { $app.Kill() } }
+            if (-not $app.WaitForExit(30000)) { throw "The pairing window did not render within 30 seconds." }
+            if ($app.ExitCode -ne 0) { throw "FleetLink exited with code $($app.ExitCode)." }
+          } finally {
+            if (-not $app.HasExited) { $app.Kill() }
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: FleetLink-pairing-win-x64
