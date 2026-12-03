@@ -13,3 +13,5 @@ This build handles pairing only. A saved pairing identifies the last paired acco
 ## Development
 
 Use .NET 10 on Windows. Run `dotnet run --project Checks` for the pairing contract and Windows credential-storage checks, and `dotnet run --project Forwarder` to launch the settings window. The shared client is in Core. Use HTTPS for remote servers, or an explicit loopback HTTP address for local KFSC development.
+
+Windows test builds appear under **Actions → Windows pairing build → Artifacts → FleetLink-pairing-win-x64**.
