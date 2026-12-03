@@ -6,13 +6,17 @@ using System.Text.Json;
 namespace FleetLink.Core;
 
 public sealed record Service(Uri Server, string Name, Uri Api, Uri Pair, Uri Unpair,
-    string Instructions, int CodeLength, string Alphabet);
+    string Instructions, int CodeLength, string Alphabet)
+{
+    [System.Text.Json.Serialization.JsonIgnore]
+    public TelemetrySettings? Telemetry { get; init; }
+}
 public sealed record PairedMember(Service Service, string UserName, string Token)
 {
     public override string ToString() => UserName;
 }
 
-public sealed class PairingClient : IDisposable
+public sealed partial class PairingClient : IDisposable
 {
     private readonly HttpClient http;
     public PairingClient(HttpMessageHandler? handler = null)
@@ -40,14 +44,14 @@ public sealed class PairingClient : IDisposable
         return property.GetString()!;
     }
 
-    public async Task<Service> DiscoverAsync(string address)
+    public async Task<Service> DiscoverAsync(string address, CancellationToken cancellationToken = default)
     {
         address = address.Trim();
         var server = Endpoint(address.Contains("://") ? address : "https://" + address);
         var url = new Uri(server, "/.well-known/fleetlink.json");
         for (int redirects = 0; redirects <= 5; redirects++)
         {
-            using var response = await http.GetAsync(url);
+            using var response = await http.GetAsync(url, cancellationToken);
             if ((int)response.StatusCode is 301 or 302 or 303 or 307 or 308 && response.Headers.Location is Uri location)
             {
                 url = Endpoint(new Uri(url, location).AbsoluteUri);
@@ -67,7 +71,7 @@ public sealed class PairingClient : IDisposable
             if ((!server.IsLoopback && api.IsLoopback) || !SameOrigin(api, pair) || !SameOrigin(api, unpair))
                 throw new InvalidDataException("The pairing endpoints must belong to the displayed API host.");
             return new Service(server, Required(service, "name"), api, pair, unpair,
-                Required(pairing, "instructions"), code.GetProperty("length").GetInt32(), Required(code, "alphabet"));
+                Required(pairing, "instructions"), code.GetProperty("length").GetInt32(), Required(code, "alphabet")) { Telemetry = ReadTelemetry(manifest, api) };
         }
         throw new InvalidDataException("Too many server redirects.");
     }

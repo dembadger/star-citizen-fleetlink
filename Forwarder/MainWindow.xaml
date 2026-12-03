@@ -15,6 +15,10 @@
     <Button Content="Pair this PC" HorizontalAlignment="Left" Padding="12,4" Margin="0,8" Click="Pair"/>
    </StackPanel>
    <TextBlock x:Name="Status" TextWrapping="Wrap" Margin="0,8" AutomationProperties.LiveSetting="Polite"/>
+   <StackPanel x:Name="SharingControls" Visibility="Collapsed" Margin="0,4,0,12">
+    <TextBlock x:Name="SharingStatus" Text="Sharing paused" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+    <Button x:Name="Share" Content="Start sharing" HorizontalAlignment="Left" Padding="12,4" Margin="0,8,0,0" Click="ToggleSharing"/>
+   </StackPanel>
    <Button x:Name="Remove" Visibility="Collapsed" Content="Unpair this PC" HorizontalAlignment="Left" Padding="12,4" Click="Unpair"/>
   </StackPanel>
  </ScrollViewer>

@@ -1,4 +1,4 @@
-name: Windows pairing build
+name: Windows FleetLink build
 on:
   push:
     branches: ['feature/**']
@@ -27,6 +27,8 @@ jobs:
           }
       - uses: actions/upload-artifact@v4
         with:
-          name: FleetLink-pairing-win-x64
-          path: publish/FleetLink.exe
+          name: FleetLink-forwarder-win-x64
+          path: |
+            publish/FleetLink.exe
+            Core/Telemetry/LICENSE-MPL-2.0.txt
           retention-days: 7
