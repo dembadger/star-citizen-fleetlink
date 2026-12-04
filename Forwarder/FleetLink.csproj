@@ -3,8 +3,10 @@
     <OutputType>WinExe</OutputType>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationIcon>Assets/FleetLink.ico</ApplicationIcon>
     <Version>0.3.0</Version>
   </PropertyGroup>
   <ItemGroup><PackageReference Include="Grpc.Net.Client" Version="2.85.0" /></ItemGroup>
+  <ItemGroup><Resource Include="Assets/FleetLink.ico" /></ItemGroup>
   <Import Project="../dependencies/FleetLink/Bundle.targets" />
 </Project>

@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Media.Imaging;
 using FleetLink.Desktop;
 using Forms = System.Windows.Forms;
 
@@ -10,6 +11,7 @@ public partial class App : System.Windows.Application
     private Mutex? instance;
     private Forms.NotifyIcon? tray;
     private FleetLinkWindow? settings;
+    private System.Drawing.Icon? trayIcon;
     private bool exiting;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -27,8 +29,16 @@ public partial class App : System.Windows.Application
         {
             var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FleetLinkForwarder");
             settings = new FleetLinkWindow(path, $"FleetLink Forwarder - {Environment.MachineName}", LocalFrames.ReadAsync,
-                embedded: true) { Title = "FleetLink Forwarder" };
+                embedded: true)
+            {
+                Title = "FleetLink Forwarder",
+                Icon = BitmapFrame.Create(new Uri("pack://application:,,,/Assets/FleetLink.ico"))
+            };
             MainWindow = settings;
+            using var iconStream = GetResourceStream(new Uri("Assets/FleetLink.ico", UriKind.Relative))?.Stream
+                ?? throw new InvalidOperationException("FleetLink icon resource is missing.");
+            using var sourceIcon = new System.Drawing.Icon(iconStream, System.Windows.Forms.SystemInformation.SmallIconSize);
+            trayIcon = (System.Drawing.Icon)sourceIcon.Clone();
             if (e.Args.Contains("--smoke-test", StringComparer.Ordinal))
             {
                 settings.ContentRendered += async (_, _) => await QuitAsync();
@@ -41,7 +51,7 @@ public partial class App : System.Windows.Application
             tray = new Forms.NotifyIcon
             {
                 Text = "FleetLink Forwarder",
-                Icon = System.Drawing.SystemIcons.Application,
+                Icon = trayIcon,
                 Visible = true,
                 ContextMenuStrip = menu
             };
@@ -80,6 +90,7 @@ public partial class App : System.Windows.Application
             tray.ContextMenuStrip?.Dispose();
             tray.Dispose();
         }
+        trayIcon?.Dispose();
         instance?.Dispose();
         base.OnExit(e);
     }
