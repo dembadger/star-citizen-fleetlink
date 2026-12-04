@@ -1,4 +1,4 @@
-name: Windows pairing build
+name: Windows FleetLink build
 on:
   push:
     branches: ['feature/**']
@@ -25,8 +25,16 @@ jobs:
           } finally {
             if (-not $app.HasExited) { $app.Kill() }
           }
+      - name: Stage portable ZIP contents
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path package | Out-Null
+          Copy-Item publish/FleetLink.exe package/
+          Copy-Item Core/Telemetry/LICENSE-MPL-2.0.txt package/
+          $entries = (Get-ChildItem package -File).Name | Sort-Object
+          if (($entries -join ',') -cne 'FleetLink.exe,LICENSE-MPL-2.0.txt') { throw "Unexpected package contents: $entries" }
       - uses: actions/upload-artifact@v4
         with:
-          name: FleetLink-pairing-win-x64
-          path: publish/FleetLink.exe
+          name: FleetLink-forwarder-win-x64
+          path: package/
           retention-days: 7

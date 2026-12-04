@@ -50,27 +50,33 @@ var label = new string('F', 70);
 var member = await client.PairAsync(service, "abc-234", label);
 Check(member.UserName == "Tester", "Pairing response");
 
-var dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
-var path = Path.Combine(dir, "pair.dat");
-try
+if (OperatingSystem.IsWindows())
 {
-    var store = new PairingStore(path);
-    Check(store.Load() == null, "New installation");
-    store.Save(member);
-    Check(!Encoding.UTF8.GetString(File.ReadAllBytes(path)).Contains(member.Token), "Plaintext credential");
-    var restored = new PairingStore(path).Load()!;
-    Check(restored == member, "Restart did not restore pairing");
-    unpairStatus = HttpStatusCode.ServiceUnavailable;
-    try { await client.UnpairAsync(restored); throw new Exception("Accepted offline unpair"); }
-    catch (HttpRequestException) { Check(store.Load() == member, "Lost pairing during outage"); }
-    unpairStatus = HttpStatusCode.Unauthorized;
-    Check(!await client.UnpairAsync(restored), "Revoked credential");
-    unpairStatus = HttpStatusCode.NoContent;
-    Check(await client.UnpairAsync(restored), "Successful unpair");
-    store.Clear();
-    Check(store.Load() == null, "Credential retained");
+    var dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+    var path = Path.Combine(dir, "pair.dat");
+    try
+    {
+        var store = new PairingStore(path);
+        Check(store.Load() == null, "New installation");
+        store.Save(member);
+        Check(!Encoding.UTF8.GetString(File.ReadAllBytes(path)).Contains(member.Token), "Plaintext credential");
+        var restored = new PairingStore(path).Load()!;
+        Check(restored == member, "Restart did not restore pairing");
+        unpairStatus = HttpStatusCode.ServiceUnavailable;
+        try { await client.UnpairAsync(restored); throw new Exception("Accepted offline unpair"); }
+        catch (HttpRequestException) { Check(store.Load() == member, "Lost pairing during outage"); }
+        unpairStatus = HttpStatusCode.Unauthorized;
+        Check(!await client.UnpairAsync(restored), "Revoked credential");
+        unpairStatus = HttpStatusCode.NoContent;
+        Check(await client.UnpairAsync(restored), "Successful unpair");
+        store.Clear();
+        Check(store.Load() == null, "Credential retained");
+    }
+    finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
+
 }
-finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
+
+await ForwardingCheck.RunAsync();
 
 foreach (var (code, message) in new[] { ("AAA222", "Too many attempts"), ("BBB333", "expired") })
 {
@@ -80,7 +86,7 @@ foreach (var (code, message) in new[] { ("AAA222", "Too many attempts"), ("BBB33
 version = 2;
 try { await client.DiscoverAsync("fleet.example"); throw new Exception("Accepted unknown version"); }
 catch (InvalidDataException error) when (error.Message.Contains("Update FleetLink")) { }
-Console.WriteLine("Pairing, redirect, restart, revocation, outage, unpair and invalid-code checks passed.");
+Console.WriteLine("Pairing and forwarding checks passed.");
 
 sealed class Handler(Func<HttpRequestMessage, Task<HttpResponseMessage>> respond) : HttpMessageHandler
 {
