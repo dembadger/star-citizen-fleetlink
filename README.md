@@ -1,19 +1,21 @@
 # Star Citizen FleetLink
 
-The standalone Windows forwarder and the shared pairing client for the MFD companion.
+The standalone Windows forwarder and shared FleetLink client for the MFD companion.
 
-## Try pairing
+## Test the Live board
 
-Download the Windows x64 artifact from the pull request's Windows pairing build. Extract it and run FleetLink.exe. Enter your KFSC website address or API host and choose **Find server**. Check the displayed service and API host. In the website, open **Live → Connect your game** and generate a code. Enter it in FleetLink and choose **Pair this PC**.
+Download **FleetLink-forwarder-win-x64** from the Windows workflow artifacts, extract it and run FleetLink.exe. A saved pairing from the first test build carries over. To pair a new PC, enter your KFSC website or API address, choose **Find server**, then get a one-time code from **Live → Connect your game**.
 
-Close and reopen the app to check the saved member name. Use **Unpair this PC** to revoke the credential and remove the local copy. If the server is unavailable, the pairing is retained so you can retry. The credential is encrypted for the current Windows user.
+1. While the simulator and game are closed, click **Start sharing**. FleetLink waits for local telemetry.
+2. Start the Star Citizen Telemetry Simulator and choose a scenario with player vitals. FleetLink shows **Sharing telemetry** once it sends a frame. Open the KFSC Live board and change health in the simulator.
+3. Choose **Pause sharing** and check the member stops updating. Start sharing again and verify the current health comes through.
+4. With sharing enabled, stop the simulator long enough for the server's idle timeout. Start the simulator again and confirm FleetLink reconnects.
+5. Choose **Unpair this PC** to remove the pairing. When KFSC revokes the device while streaming, FleetLink prompts for a fresh pairing.
 
-This build handles pairing only. A saved pairing identifies the last paired account. KFSC v1 documents remote revocation on authenticated operations and the telemetry connection. Idle discovery is public and cannot verify a token. If you revoke on the website, use **Unpair this PC** to clear the saved pairing before generating another code.
+The app connects to game telemetry on this PC at 127.0.0.1:2942. Sharing starts paused each time you open the window. The forwarder sends actor, vehicle, weapons and event frame data after applying the FleetLink privacy rules and server exclusions. Game logs and wallet reporting are separate features.
 
 ## Development
 
-Use .NET 10 on Windows. Run `dotnet run --project Checks` for the pairing contract and Windows credential-storage checks, and `dotnet run --project Forwarder` to launch the settings window. The shared client is in Core. Use HTTPS for remote servers, or an explicit loopback HTTP address for local KFSC development.
+With the simulator and game closed, run `dotnet run --project Checks` using .NET 10. The loopback fixture uses the simulator's gRPC port and an ephemeral FleetLink WebSocket port. The Windows run also tests encrypted credential storage. Use `dotnet run --project Forwarder` on Windows to open the app.
 
-Windows test builds appear under **Actions → Windows pairing build → Artifacts → FleetLink-pairing-win-x64**.
-
-For the live acceptance test, pair with a fresh code, restart FleetLink, then revoke the device under Live on the website. Choose **Unpair this PC** in FleetLink to clear the saved pairing and confirm you can pair again with a new code.
+The read-only protobuf schema in Core/Telemetry is adapted from [Sokren's community-extracted schema](https://github.com/Sokren/sc-telemetry-deck/blob/6c368513b751c2a2a1a779c9b256dd7648db85a4/schema/sc_extrait.proto) under the included MPL 2.0 licence.
