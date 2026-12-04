@@ -58,6 +58,8 @@ public partial class App : System.Windows.Application
             tray.DoubleClick += (_, _) => ShowSettings();
             settings.UpdateAvailable += () =>
                 tray.ShowBalloonTip(5000, "FleetLink plugin update", "Open FleetLink to install it.", Forms.ToolTipIcon.Info);
+            settings.FleetsAvailable += names =>
+                tray.ShowBalloonTip(5000, "FleetLink · live fleets", names, Forms.ToolTipIcon.Info);
             ShowSettings();
         }
         catch (Exception error)
