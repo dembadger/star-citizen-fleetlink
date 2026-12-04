@@ -1,0 +1,3 @@
+[submodule "FleetLink"]
+  path = dependencies/FleetLink
+  url = https://github.com/dembadger/star-citizen-fleetlink-plugin.git

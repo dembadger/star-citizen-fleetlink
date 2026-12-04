@@ -2,7 +2,9 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <UseWPF>true</UseWPF>
-    <Version>0.2.0</Version>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Version>0.3.0</Version>
   </PropertyGroup>
-  <ItemGroup><ProjectReference Include="../Core/Core.csproj" /></ItemGroup>
+  <ItemGroup><PackageReference Include="Grpc.Net.Client" Version="2.85.0" /></ItemGroup>
+  <Import Project="../dependencies/FleetLink/Bundle.targets" />
 </Project>
