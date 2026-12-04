@@ -1,21 +1,24 @@
-# Star Citizen FleetLink
+# Star Citizen FleetLink Forwarder
 
-The standalone Windows forwarder and shared FleetLink client for the MFD companion.
+A Windows tray app that sends local Star Citizen or simulator telemetry to the KFSC Live board through the [shared FleetLink plugin](https://github.com/dembadger/star-citizen-fleetlink-plugin). It reads the loopback telemetry stream on port 2942. The plugin owns pairing, filtering, forwarding and reconnects.
 
-## Test the Live board
+## Get started
 
-Download **FleetLink-forwarder-win-x64** from the Windows workflow artifacts, extract it and run FleetLink.exe. A saved pairing from the first test build carries over. To pair a new PC, enter your KFSC website or API address, choose **Find server**, then get a one-time code from **Live → Connect your game**.
+1. Download the Windows x64 ZIP from a successful **Windows FleetLink build** in [Actions](https://github.com/dembadger/star-citizen-fleetlink/actions). Extract the entire ZIP and run `FleetLink.exe` with the `FleetLink` folder beside it.
+2. If you are already paired with the standalone app, the pairing carries over. For a new pairing, enter the KFSC address and choose **Find server**. On the KFSC site, open **Live → Connect your game** to generate a one-time pairing code, then enter it in the app.
+3. Click **Start sharing**. Start the game with local telemetry enabled or start the simulator. When the app reports **Sending telemetry to FleetLink**, check that your readings appear on the KFSC Live board.
+4. Close the settings window to keep FleetLink running in the tray. Look for the amber forward-arrow icon. Double-click it to reopen settings, or choose **Quit** from its menu to stop sharing and exit.
 
-1. While the simulator and game are closed, click **Start sharing**. FleetLink waits for local telemetry.
-2. Start the Star Citizen Telemetry Simulator and choose a scenario with player vitals. FleetLink shows **Sharing telemetry** once it sends a frame. Open the KFSC Live board and change health in the simulator.
-3. Choose **Pause sharing** and check the member stops updating. Start sharing again and verify the current health comes through.
-4. With sharing enabled, stop the simulator long enough for the server's idle timeout. Start the simulator again and confirm FleetLink reconnects.
-5. Choose **Unpair this PC** to remove the pairing. When KFSC revokes the device while streaming, FleetLink prompts for a fresh pairing.
+Sharing starts paused each time you launch the app. Use **Pause sharing** to stop forwarding during a session. The companion uses a separate pairing so the site can distinguish the two apps. KFSC accepts one active source per member. If the companion is already forwarding, the standalone waits and retries.
 
-The app connects to game telemetry on this PC at 127.0.0.1:2942. Sharing starts paused each time you open the window. The forwarder sends actor, vehicle, weapons and event frame data after applying the FleetLink privacy rules and server exclusions. Game logs and wallet reporting are separate features.
+## Plugin updates
 
-## Development
+FleetLink checks for compatible plugin releases at startup and every four hours. The tray icon announces an available update. Choose **Install plugin update**, then quit and reopen the app. The app bundles a fallback version. These checks update the shared plugin independently of the tray app.
 
-With the simulator and game closed, run `dotnet run --project Checks` using .NET 10. The loopback fixture uses the simulator's gRPC port and an ephemeral FleetLink WebSocket port. The Windows run also tests encrypted credential storage. Use `dotnet run --project Forwarder` on Windows to open the app.
+## Development and roadmap
 
-The read-only protobuf schema in Core/Telemetry is adapted from [Sokren's community-extracted schema](https://github.com/Sokren/sc-telemetry-deck/blob/6c368513b751c2a2a1a779c9b256dd7648db85a4/schema/sc_extrait.proto) under the included MPL 2.0 licence.
+Use .NET 10. Clone with `--recurse-submodules`, or run `git submodule update --init --recursive` from an existing checkout. Close the game and simulator before running `dotnet run --project dependencies/FleetLink/Checks -c Release` because the tests use port 2942. Run `dotnet run --project Forwarder` on Windows to open the app.
+
+The [KFSC handoff](https://github.com/dembadger/star-citizen-fleetlink-plugin/blob/9286dacec484a7d8058f916464a97fb952225e03/docs/KFSC-HANDOFF.md) tracks fleet discovery, membership, orders, feeds and the optional Game.log input separately from the working telemetry forwarder.
+
+The standalone app is available under the [MIT License](LICENSE). The bundled telemetry schema retains its MPL 2.0 licence.
