@@ -1,0 +1,32 @@
+name: Windows pairing build
+on:
+  push:
+    branches: ['feature/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pairing:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet run --project Checks -c Release
+      - run: dotnet publish Forwarder/FleetLink.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+      - name: Launch the Windows app
+        shell: pwsh
+        run: |
+          $app = Start-Process publish/FleetLink.exe -ArgumentList '--smoke-test' -PassThru
+          try {
+            if (-not $app.WaitForExit(30000)) { throw "The pairing window did not render within 30 seconds." }
+            if ($app.ExitCode -ne 0) { throw "FleetLink exited with code $($app.ExitCode)." }
+          } finally {
+            if (-not $app.HasExited) { $app.Kill() }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FleetLink-pairing-win-x64
+          path: publish/FleetLink.exe
+          retention-days: 7
