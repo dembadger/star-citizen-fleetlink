@@ -11,6 +11,10 @@ A Windows tray app that sends local Star Citizen or simulator telemetry to the K
 
 Sharing starts paused each time you launch the app. Use **Pause sharing** to stop forwarding during a session. The companion uses a separate pairing so the site can distinguish the two apps. KFSC accepts one active source per member. If the companion is already forwarding, the standalone waits and retries.
 
+## Live fleet discovery
+
+When your server has enabled fleet discovery, choose **Check for live fleets** to see the operations visible to your paired account. Select **Notify me when fleets become available** to check in the background and get tray notifications while the window is closed. Discovery works with the game closed and sharing paused.
+
 ## Plugin updates
 
 FleetLink checks for compatible plugin releases at startup and every four hours. The tray icon announces an available update. Choose **Install plugin update**, then quit and reopen the app. The app bundles a fallback version. These checks update the shared plugin independently of the tray app.
