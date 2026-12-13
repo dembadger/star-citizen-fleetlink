@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Forwarder/LocalFrames.cs" Link="LocalFrames.cs" />
+    <PackageReference Include="Grpc.Net.Client" Version="2.85.0" />
+    <ProjectReference Include="../../dependencies/FleetLink/Telemetry/Telemetry.csproj" />
+  </ItemGroup>
+</Project>
