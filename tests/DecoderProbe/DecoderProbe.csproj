@@ -6,7 +6,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../Forwarder/LocalFrames.cs" Link="LocalFrames.cs" />
-    <PackageReference Include="Grpc.Net.Client" Version="2.85.0" />
     <ProjectReference Include="../../dependencies/FleetLink/Telemetry/Telemetry.csproj" />
   </ItemGroup>
 </Project>
