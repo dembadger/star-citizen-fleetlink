@@ -7,6 +7,21 @@
         <SolidColorBrush x:Key="Muted" Color="#A0B8C7" />
         <SolidColorBrush x:Key="Accent" Color="#81E2E4" />
         <BooleanToVisibilityConverter x:Key="BooleanVisibility"/>
+        <DataTemplate x:Key="TelemetryRow">
+            <Border Padding="7,4" Margin="0,0,0,2" CornerRadius="2">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Background" Value="Transparent" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsCritical}" Value="True">
+                                <Setter Property="Background" Value="#67242B" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+            </Border>
+        </DataTemplate>
         <Style x:Key="Section" TargetType="TextBlock">
             <Setter Property="Foreground" Value="{StaticResource Accent}"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
@@ -29,6 +44,8 @@
                             <StackPanel Margin="0,0,0,18">
                                 <TextBlock Text="{Binding Name}" FontSize="24" FontWeight="SemiBold" TextWrapping="Wrap" />
                                 <TextBlock Text="{Binding Squad}" Foreground="{StaticResource Muted}" TextWrapping="Wrap" />
+                                <TextBlock Text="VIP · Your shared telemetry is visible to this fleet" Foreground="#FFD192" TextWrapping="Wrap"
+                                           Visibility="{Binding IsVip, Converter={StaticResource BooleanVisibility}}" />
                                 <TextBlock Text="{Binding SharingNotice}" Foreground="#FFD192" TextWrapping="Wrap" />
                                 <TextBlock Text="ORDERS" Margin="0,15,0,6" Style="{StaticResource Section}" />
                                 <TextBlock Text="No active orders" Visibility="{Binding HasNoOrders, Converter={StaticResource BooleanVisibility}}"
@@ -53,9 +70,20 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
-                                <TextBlock Text="SHARED TELEMETRY" Margin="0,14,0,6" Style="{StaticResource Section}" />
-                                <Border Background="#122332" BorderBrush="#2B4A59" BorderThickness="1" Padding="10" CornerRadius="2">
-                                    <TextBlock Text="{Binding Telemetry}" Foreground="{StaticResource Muted}" TextWrapping="Wrap" />
+                                <Border Background="#28251B" BorderBrush="#AD9054" BorderThickness="1" Padding="9"
+                                        Margin="0,14,0,0" CornerRadius="2" Visibility="{Binding HasVipReadings, Converter={StaticResource BooleanVisibility}}">
+                                    <StackPanel>
+                                        <TextBlock Text="FLEET VIPs" Foreground="#FFD192" FontWeight="SemiBold" Margin="0,0,0,5" />
+                                        <ItemsControl ItemsSource="{Binding VipReadings}" ItemTemplate="{StaticResource TelemetryRow}" />
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock Text="SQUAD TELEMETRY" Margin="0,14,0,6" Style="{StaticResource Section}" />
+                                <Border Background="#122332" BorderBrush="#2B4A59" BorderThickness="1" Padding="7" CornerRadius="2">
+                                    <StackPanel>
+                                        <TextBlock Text="No squad telemetry available" Foreground="{StaticResource Muted}" Margin="3"
+                                                   Visibility="{Binding HasNoSquadReadings, Converter={StaticResource BooleanVisibility}}" />
+                                        <ItemsControl ItemsSource="{Binding SquadReadings}" ItemTemplate="{StaticResource TelemetryRow}" />
+                                    </StackPanel>
                                 </Border>
                             </StackPanel>
                         </DataTemplate>

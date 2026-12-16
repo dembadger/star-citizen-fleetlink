@@ -32,11 +32,14 @@ internal partial class FleetPanel : Window
                 fleet.Name,
                 Squad = string.IsNullOrWhiteSpace(fleet.SquadName) ? null : $"Squad · {fleet.SquadName}",
                 SharingNotice = fleet.SharingRequirementNotice,
+                fleet.IsVip,
                 HasNoOrders = fleet.Orders.Count == 0,
                 Orders = fleet.Orders.OrderBy(order => ScopePriority(order.Scope)).ThenByDescending(order => order.IssuedAt)
                     .Select(order => new OrderRow(fleet.Id, order)).ToArray(),
-                Telemetry = fleet.Telemetry.Count == 0 ? "No fleet telemetry available"
-                    : string.Join(Environment.NewLine, fleet.Telemetry.Select(FormatMember)),
+                SquadReadings = fleet.Telemetry.Where(member => !member.IsVip).Select(member => new MemberRow(member)).ToArray(),
+                VipReadings = fleet.Telemetry.Where(member => member.IsVip).Select(member => new MemberRow(member)).ToArray(),
+                HasVipReadings = fleet.Telemetry.Any(member => member.IsVip),
+                HasNoSquadReadings = fleet.Telemetry.All(member => member.IsVip),
             })
             .ToArray();
 
@@ -95,17 +98,9 @@ internal partial class FleetPanel : Window
         public FontWeight Weight => Order.Scope == "fleet" ? FontWeights.SemiBold : FontWeights.Normal;
     }
 
-    private static string FormatMember(FleetMemberTelemetry member)
+    private sealed record MemberRow(FleetMemberTelemetry Member)
     {
-        var details = new[]
-        {
-            member.Name.ReplaceLineEndings(" "),
-            member.Ship?.ReplaceLineEndings(" "),
-            member.Speed is double speed ? $"{speed:0} m/s" : null,
-            member.Heading is double heading ? $"{heading:000}°" : null,
-            member.Health is double health ? $"HP {health:P0}" : null,
-        };
-
-        return string.Join(" · ", details.Where(detail => !string.IsNullOrWhiteSpace(detail)));
+        public string Text => Member.Format();
+        public bool IsCritical => Member.IsCritical;
     }
 }
