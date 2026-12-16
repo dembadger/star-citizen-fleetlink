@@ -1,0 +1,29 @@
+<Window x:Class="FleetLink.Forwarder.FleetPanel"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:ClassModifier="internal" Title="FleetLink · Fleet panel" Width="480" Height="440" MinWidth="320" MinHeight="220">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="20">
+            <TextBlock Text="Fleet panel" FontSize="22" FontWeight="SemiBold" />
+            <TextBlock x:Name="EmptyState" Margin="0,12,0,0" TextWrapping="Wrap"
+                       AutomationProperties.LiveSetting="Polite" />
+            <ItemsControl x:Name="Fleets">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Margin="0,12,0,4">
+                            <TextBlock Text="{Binding Name}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding Squad}" TextWrapping="Wrap" />
+                            <TextBlock Text="{Binding SharingNotice}" TextWrapping="Wrap" />
+                            <TextBlock Text="Fleet order" Margin="0,12,0,4" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding Order}" TextWrapping="Wrap"
+                                       AutomationProperties.LiveSetting="Polite" />
+                            <TextBlock Text="{Binding OrderStatus}" TextWrapping="Wrap" />
+                            <TextBlock Text="Shared telemetry" Margin="0,12,0,4" FontWeight="SemiBold" />
+                            <TextBlock Text="{Binding Telemetry}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </ScrollViewer>
+</Window>
