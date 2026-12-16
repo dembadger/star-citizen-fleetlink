@@ -30,7 +30,7 @@ public partial class App : System.Windows.Application
         {
             var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FleetLinkForwarder");
             settings = new FleetLinkWindow(path, $"FleetLink Forwarder - {Environment.MachineName}", LocalFrames.ReadAsync,
-                embedded: true)
+                embedded: true, showOrderAcknowledgement: false)
             {
                 Title = "FleetLink Forwarder",
                 Icon = BitmapFrame.Create(new Uri("pack://application:,,,/Assets/FleetLink.ico"))

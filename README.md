@@ -19,7 +19,7 @@ When your server has enabled fleet discovery, choose **Check for live fleets** t
 
 FleetLink checks for compatible plugin releases at startup and every four hours. The tray icon announces an available update. Choose **Install plugin update**, then quit and reopen the app. The app bundles a fallback version. These checks update the shared plugin independently of the tray app.
 
-Choose **Open fleet panel** from the FleetLink tray menu to see your joined fleet, squad, current order, acknowledgement status, and the telemetry the server shares with you. Acknowledge an order in the main FleetLink window.
+Choose **Open fleet panel** from the FleetLink tray menu to see your joined fleet, squad, fleet, squad and individual orders, and the telemetry the server shares with you. Acknowledge orders that request it directly in the panel.
 
 ## Development and roadmap
 
