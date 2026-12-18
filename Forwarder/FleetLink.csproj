@@ -5,6 +5,8 @@
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationIcon>Assets/FleetLink.ico</ApplicationIcon>
     <Version>0.3.0</Version>
+    <!-- KarmaFleet's builds from the kfsc branch. Not a global -p:Version, which would also rename the bundled plugin. -->
+    <Version Condition="'$(KfscBuild)' != ''">$(Version)-kfsc.$(KfscBuild)</Version>
     <SourceRevisionId Condition="'$(GITHUB_SHA)' != ''">$(GITHUB_SHA)</SourceRevisionId>
   </PropertyGroup>
   <ItemGroup><ProjectReference Include="../dependencies/FleetLink/Telemetry/Telemetry.csproj" /></ItemGroup>

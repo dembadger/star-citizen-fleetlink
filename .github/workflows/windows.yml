@@ -2,7 +2,8 @@ name: Windows FleetLink build
 
 on:
   push:
-    branches: ['feature/**']
+    # kfsc: KarmaFleet's member build (version 0.3.0-kfsc.<run>)
+    branches: ['feature/**', 'kfsc']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -22,7 +23,8 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: dotnet run --project dependencies/FleetLink/Checks -c Release
-      - run: dotnet publish Forwarder -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -o package
+      # KarmaFleet builds are 0.3.0-kfsc.<run>; the property only affects the Forwarder (see FleetLink.csproj).
+      - run: dotnet publish Forwarder -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:KfscBuild=${{ github.ref == 'refs/heads/kfsc' && github.run_number || '' }} -o package
       - name: Launch the Windows app with its bundled plugin
         shell: pwsh
         run: |
@@ -39,4 +41,4 @@ jobs:
           name: FleetLink-forwarder-win-x64
           path: package/
           if-no-files-found: error
-          retention-days: 7
+          retention-days: ${{ github.ref == 'refs/heads/kfsc' && 30 || 7 }}
