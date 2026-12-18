@@ -11,6 +11,16 @@ A Windows tray app that sends local Star Citizen or simulator telemetry to the K
 
 Sharing starts paused each time you launch the app. Use **Pause sharing** to stop forwarding during a session. The companion uses a separate pairing so the site can distinguish the two apps. KFSC accepts one active source per member. If the companion is already forwarding, the standalone waits and retries.
 
+## Tray menu
+
+- **Start with Windows** starts FleetLink in the tray when you sign in to Windows, without opening the window. It adds a per-user startup entry (no admin rights). If you move the FleetLink folder, the entry follows it the next time you run the app.
+- **The tray icon shows sharing at a glance:** a green dot while sharing, amber while waiting for the game or connecting, red when something needs a look (for example, another app is sharing for you or the connection keeps dropping), and no dot while sharing is off. Hover over the icon to see the details.
+- **Advanced → Remove from this PC** is the uninstall. It unpairs this PC from the server, turns off Start with Windows, and deletes FleetLink's settings and program files when it quits. It deletes only FleetLink's own files, so extracting the ZIP into a shared folder such as Downloads is safe. It keeps the game telemetry passphrase, because other FleetLink apps share it.
+
+## Forwarder updates
+
+Builds made with an update feed (`-p:ForwarderUpdateFeed=https://…`, a JSON document with `version`, `url`, `sha256` and `size`) check it at startup and every four hours. When a newer build is available, the tray announces it and the menu shows **Install update**. Nothing is installed until you choose that. FleetLink then downloads the ZIP, checks its size and SHA-256 against the feed, replaces its files, and restarts. Sharing resumes after the restart. If the files can't be replaced (for example, in a protected folder), FleetLink restarts on the current version and you can download the new one yourself. Builds without a feed don't check.
+
 ## Live fleet discovery
 
 When your server has enabled fleet discovery, choose **Check for live fleets** to see the operations visible to your paired account. Select **Notify me when fleets become available** to check in the background and get tray notifications while the window is closed. Discovery works with the game closed and sharing paused.
