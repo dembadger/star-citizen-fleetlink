@@ -11,5 +11,10 @@
   </PropertyGroup>
   <ItemGroup><ProjectReference Include="../dependencies/FleetLink/Telemetry/Telemetry.csproj" /></ItemGroup>
   <ItemGroup><Resource Include="Assets/FleetLink.ico" /></ItemGroup>
+  <!-- Where this build checks for newer Forwarder builds: a JSON feed { version, url, sha256, size }.
+       Unset (the default), the Forwarder doesn't check. Set with -p:ForwarderUpdateFeed=https://... -->
+  <ItemGroup Condition="'$(ForwarderUpdateFeed)' != ''">
+    <AssemblyMetadata Include="ForwarderUpdateFeed" Value="$(ForwarderUpdateFeed)" />
+  </ItemGroup>
   <Import Project="../dependencies/FleetLink/Bundle.targets" />
 </Project>
