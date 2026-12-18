@@ -23,8 +23,9 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: dotnet run --project dependencies/FleetLink/Checks -c Release
-      # KarmaFleet builds are 0.3.0-kfsc.<run>; the property only affects the Forwarder (see FleetLink.csproj).
-      - run: dotnet publish Forwarder -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:KfscBuild=${{ github.ref == 'refs/heads/kfsc' && github.run_number || '' }} -o package
+      # KarmaFleet builds are 0.3.0-kfsc.<run> (the property only affects the Forwarder, see FleetLink.csproj)
+      # and check KFSC's published build for updates.
+      - run: dotnet publish Forwarder -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:KfscBuild=${{ github.ref == 'refs/heads/kfsc' && github.run_number || '' }} -p:ForwarderUpdateFeed=${{ github.ref == 'refs/heads/kfsc' && 'https://sc-api.shingly.co.uk/downloads/forwarder.json' || '' }} -o package
       - name: Launch the Windows app with its bundled plugin
         shell: pwsh
         run: |
