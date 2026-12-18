@@ -1,4 +1,5 @@
 using System.IO;
+using System.Reflection;
 using System.Windows;
 using System.Windows.Media.Imaging;
 using FleetLink.Desktop;
@@ -11,6 +12,7 @@ public partial class App : System.Windows.Application
     private Mutex? instance;
     private Forms.NotifyIcon? tray;
     private FleetLinkWindow? settings;
+    private FleetPanel? fleetPanel;
     private System.Drawing.Icon? trayIcon;
     private bool exiting;
 
@@ -28,10 +30,11 @@ public partial class App : System.Windows.Application
         try
         {
             var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FleetLinkForwarder");
-            settings = new FleetLinkWindow(path, $"FleetLink Forwarder - {Environment.MachineName}", LocalFrames.ReadAsync,
-                embedded: true)
+            var gamePassphrases = GameTelemetryPassphrase.Create(() => settings);
+            settings = new FleetLinkWindow(path, $"FleetLink Forwarder - {Environment.MachineName}", token => LocalFrames.ReadAsync(gamePassphrases, token),
+                embedded: true, showOrderAcknowledgement: false)
             {
-                Title = "FleetLink Forwarder",
+                Title = $"FleetLink Forwarder · {BuildLabel()}",
                 Icon = BitmapFrame.Create(new Uri("pack://application:,,,/Assets/FleetLink.ico"))
             };
             MainWindow = settings;
@@ -41,12 +44,23 @@ public partial class App : System.Windows.Application
             trayIcon = (System.Drawing.Icon)sourceIcon.Clone();
             if (e.Args.Contains("--smoke-test", StringComparer.Ordinal))
             {
-                settings.ContentRendered += async (_, _) => await QuitAsync();
                 settings.Show();
+                var panel = GetFleetPanel();
+                panel.ContentRendered += async (_, _) => await QuitAsync();
+                panel.Show();
                 return;
             }
             var menu = new Forms.ContextMenuStrip();
             menu.Items.Add("Open FleetLink", null, (_, _) => ShowSettings());
+            menu.Items.Add("About FleetLink Forwarder", null, (_, _) =>
+                System.Windows.MessageBox.Show($"FleetLink Forwarder\nBuild {BuildLabel()}", "About FleetLink Forwarder"));
+            menu.Items.Add("Open fleet panel", null, (_, _) =>
+            {
+                var panel = GetFleetPanel();
+                panel.Show();
+                if (panel.WindowState == WindowState.Minimized) panel.WindowState = WindowState.Normal;
+                panel.Activate();
+            });
             menu.Items.Add("Quit", null, async (_, _) => await QuitAsync());
             tray = new Forms.NotifyIcon
             {
@@ -68,6 +82,24 @@ public partial class App : System.Windows.Application
                 System.Windows.MessageBox.Show(error.Message, "FleetLink startup");
             Shutdown(1);
         }
+    }
+
+    private static string BuildLabel()
+    {
+        var assembly = typeof(App).Assembly;
+        var version = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+            ?? assembly.GetName().Version?.ToString() ?? "unknown";
+        var build = version.Split('+', 2);
+        return build.Length == 2 && build[1].Length >= 8 ? $"{build[0]} ({build[1][..8]})" : version;
+    }
+
+    private FleetPanel GetFleetPanel()
+    {
+        if (fleetPanel is not null) return fleetPanel;
+        var panel = new FleetPanel(settings!) { Icon = settings!.Icon };
+        panel.Closed += (_, _) => fleetPanel = null;
+        fleetPanel = panel;
+        return panel;
     }
 
     private void ShowSettings()
