@@ -5,6 +5,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationIcon>Assets/FleetLink.ico</ApplicationIcon>
     <Version>0.3.0</Version>
+    <SourceRevisionId Condition="'$(GITHUB_SHA)' != ''">$(GITHUB_SHA)</SourceRevisionId>
   </PropertyGroup>
   <ItemGroup><ProjectReference Include="../dependencies/FleetLink/Telemetry/Telemetry.csproj" /></ItemGroup>
   <ItemGroup><Resource Include="Assets/FleetLink.ico" /></ItemGroup>

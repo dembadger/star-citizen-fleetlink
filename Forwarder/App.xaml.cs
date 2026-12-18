@@ -1,4 +1,5 @@
 using System.IO;
+using System.Reflection;
 using System.Windows;
 using System.Windows.Media.Imaging;
 using FleetLink.Desktop;
@@ -33,7 +34,7 @@ public partial class App : System.Windows.Application
             settings = new FleetLinkWindow(path, $"FleetLink Forwarder - {Environment.MachineName}", token => LocalFrames.ReadAsync(gamePassphrases, token),
                 embedded: true, showOrderAcknowledgement: false)
             {
-                Title = "FleetLink Forwarder",
+                Title = $"FleetLink Forwarder · {BuildLabel()}",
                 Icon = BitmapFrame.Create(new Uri("pack://application:,,,/Assets/FleetLink.ico"))
             };
             MainWindow = settings;
@@ -51,6 +52,8 @@ public partial class App : System.Windows.Application
             }
             var menu = new Forms.ContextMenuStrip();
             menu.Items.Add("Open FleetLink", null, (_, _) => ShowSettings());
+            menu.Items.Add("About FleetLink Forwarder", null, (_, _) =>
+                System.Windows.MessageBox.Show($"FleetLink Forwarder\nBuild {BuildLabel()}", "About FleetLink Forwarder"));
             menu.Items.Add("Open fleet panel", null, (_, _) =>
             {
                 var panel = GetFleetPanel();
@@ -79,6 +82,15 @@ public partial class App : System.Windows.Application
                 System.Windows.MessageBox.Show(error.Message, "FleetLink startup");
             Shutdown(1);
         }
+    }
+
+    private static string BuildLabel()
+    {
+        var assembly = typeof(App).Assembly;
+        var version = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+            ?? assembly.GetName().Version?.ToString() ?? "unknown";
+        var build = version.Split('+', 2);
+        return build.Length == 2 && build[1].Length >= 8 ? $"{build[0]} ({build[1][..8]})" : version;
     }
 
     private FleetPanel GetFleetPanel()
