@@ -13,7 +13,13 @@ namespace FleetLink.Forwarder;
 public partial class App : System.Windows.Application
 {
     private const string UpdatedArgument = "--updated";
+    private const string ShowSignal = "Local\\FleetLinkForwarder.Show";
+    private const string QuitSignal = "Local\\FleetLinkForwarder.Quit";
     private Mutex? instance;
+    private EventWaitHandle? showRequests;
+    private EventWaitHandle? quitRequests;
+    private readonly List<RegisteredWaitHandle> signalWaits = new();
+    private bool balloonIsUpdate;
     private Forms.NotifyIcon? tray;
     private FleetLinkWindow? settings;
     private FleetPanel? fleetPanel;
@@ -33,12 +39,13 @@ public partial class App : System.Windows.Application
         instance = new Mutex(true, "Local\\FleetLinkForwarder.Pairing", out var first);
         if (!first)
         {
-            // Started again (or by Windows at sign-in) while already running: nothing to do.
-            if (!e.Args.Contains(StartWithWindows.BackgroundArgument, StringComparer.Ordinal))
-                System.Windows.MessageBox.Show("FleetLink is already running. Open it from the system tray.");
+            // Started by Windows at sign-in while already running: nothing to do. Started by hand:
+            // offer to open or quit the running copy, which works even if its tray menu doesn't.
+            if (!e.Args.Contains(StartWithWindows.BackgroundArgument, StringComparer.Ordinal)) ControlRunningCopy();
             Shutdown();
             return;
         }
+        ListenForSignals();
 
         try
         {
@@ -109,14 +116,17 @@ public partial class App : System.Windows.Application
                 ContextMenuStrip = menu
             };
             tray.DoubleClick += (_, _) => ShowSettings();
-            settings.UpdateAvailable += () =>
-                tray.ShowBalloonTip(5000, "FleetLink plugin update", "Open FleetLink to install it.", Forms.ToolTipIcon.Info);
-            settings.FleetsAvailable += names =>
-                tray.ShowBalloonTip(5000, "FleetLink · live fleets", names, Forms.ToolTipIcon.Info);
+            tray.BalloonTipClicked += async (_, _) =>
+            {
+                if (balloonIsUpdate) await InstallUpdateAsync();
+                else ShowSettings();
+            };
+            settings.UpdateAvailable += () => ShowBalloon("FleetLink plugin update", "Open FleetLink to install it.");
+            settings.FleetsAvailable += names => ShowBalloon("FleetLink · live fleets", names);
             settings.SharingStatusChanged += RefreshTray;
             RefreshTray();
             if (e.Args.Contains(UpdatedArgument, StringComparer.Ordinal))
-                tray.ShowBalloonTip(5000, "FleetLink Forwarder updated", $"Now running {SelfUpdate.CurrentVersion}.", Forms.ToolTipIcon.Info);
+                ShowBalloon("FleetLink Forwarder updated", $"Now running {SelfUpdate.CurrentVersion}.");
             if (SelfUpdate.Feed is not null) _ = CheckForUpdatesAsync();
             if (!e.Args.Contains(StartWithWindows.BackgroundArgument, StringComparer.Ordinal)) ShowSettings();
         }
@@ -126,6 +136,54 @@ public partial class App : System.Windows.Application
                 System.Windows.MessageBox.Show(error.Message, "FleetLink startup");
             Shutdown(1);
         }
+    }
+
+    /// <summary>A second launch asks the running copy to open or quit, through named events.</summary>
+    private void ListenForSignals()
+    {
+        showRequests = new EventWaitHandle(false, EventResetMode.AutoReset, ShowSignal);
+        quitRequests = new EventWaitHandle(false, EventResetMode.AutoReset, QuitSignal);
+        signalWaits.Add(ThreadPool.RegisterWaitForSingleObject(showRequests, (_, _) => Dispatcher.InvokeAsync(ShowSettings), null, -1, false));
+        signalWaits.Add(ThreadPool.RegisterWaitForSingleObject(quitRequests, (_, _) => Dispatcher.InvokeAsync(async () => await QuitAsync()), null, -1, false));
+    }
+
+    private void ControlRunningCopy()
+    {
+        var choice = System.Windows.MessageBox.Show(
+            "FleetLink Forwarder is already running.\n\nYes: open its window\nNo: quit it (stops sharing)\nCancel: leave it running",
+            "FleetLink Forwarder", MessageBoxButton.YesNoCancel, MessageBoxImage.Question, MessageBoxResult.Yes);
+        if (choice == MessageBoxResult.Cancel) return;
+        bool signalled = EventWaitHandle.TryOpenExisting(choice == MessageBoxResult.Yes ? ShowSignal : QuitSignal, out var signal);
+        using (signal) signal?.Set();
+        if (choice == MessageBoxResult.Yes)
+        {
+            if (!signalled) System.Windows.MessageBox.Show("Open FleetLink from its tray icon.", "FleetLink Forwarder");
+            return;
+        }
+        // Give it time to stop sharing cleanly; if it doesn't go, offer to end it.
+        using var running = new Mutex(false, "Local\\FleetLinkForwarder.Pairing");
+        bool exited = false;
+        try { exited = signalled && running.WaitOne(TimeSpan.FromSeconds(15)); }
+        catch (AbandonedMutexException) { exited = true; }
+        if (exited) { try { running.ReleaseMutex(); } catch (ApplicationException) { } return; }
+        var others = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(Environment.ProcessPath))
+            .Where(process => process.Id != Environment.ProcessId && process.SessionId == Process.GetCurrentProcess().SessionId).ToArray();
+        if (others.Length == 0) return;
+        if (System.Windows.MessageBox.Show("FleetLink didn't quit. End it now?", "FleetLink Forwarder",
+                MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        foreach (var process in others)
+        {
+            try { process.Kill(); }
+            catch (Exception error) when (error is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+            finally { process.Dispose(); }
+        }
+    }
+
+    private void ShowBalloon(string title, string text, bool update = false)
+    {
+        if (tray is null) return;
+        balloonIsUpdate = update;
+        tray.ShowBalloonTip(update ? 8000 : 5000, title, text, Forms.ToolTipIcon.Info);
     }
 
     /// <summary>Tray icon dot and tooltip follow the sharing state.</summary>
@@ -155,8 +213,8 @@ public partial class App : System.Windows.Application
                     if (announcedRelease != found.Version)
                     {
                         announcedRelease = found.Version;
-                        tray?.ShowBalloonTip(8000, "FleetLink Forwarder update",
-                            $"Version {found.Version} is available. Right-click the tray icon and choose Install update.", Forms.ToolTipIcon.Info);
+                        ShowBalloon("FleetLink Forwarder update",
+                            $"Version {found.Version} is available. Click here, or right-click the tray icon and choose Install update.", update: true);
                     }
                 }
                 catch (Exception error) when (error is HttpRequestException or TaskCanceledException or IOException or
@@ -286,6 +344,9 @@ public partial class App : System.Windows.Application
             tray.ContextMenuStrip?.Dispose();
             tray.Dispose();
         }
+        foreach (var wait in signalWaits) wait.Unregister(null);
+        showRequests?.Dispose();
+        quitRequests?.Dispose();
         trayStatus?.Dispose();
         trayIcon?.Dispose();
         updates?.Dispose();
