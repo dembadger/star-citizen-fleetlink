@@ -38,6 +38,35 @@
                            AutomationProperties.LiveSetting="Polite" />
                 <TextBlock x:Name="OrderFeedback" Foreground="#FFD192" TextWrapping="Wrap"
                            AutomationProperties.LiveSetting="Polite" />
+                <StackPanel x:Name="DiscoveryView">
+                    <TextBlock Text="LIVE FLEETS" Style="{StaticResource Section}" Margin="0,0,0,8"/>
+                    <ItemsControl x:Name="AvailableFleets">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Margin="0,0,0,6" Padding="11,8" Background="#142634" CornerRadius="2">
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Content="{Binding MembershipAction}" Click="ChangeMembership"
+                                                Margin="8,0,0,0" Padding="10,4" VerticalAlignment="Center">
+                                            <Button.Style>
+                                                <Style TargetType="Button">
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding MembershipAction}" Value="{x:Null}">
+                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Button.Style>
+                                        </Button>
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                            <TextBlock Text="{Binding MembershipLabel}" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
                 <ItemsControl x:Name="Fleets">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
@@ -47,6 +76,7 @@
                                 <TextBlock Text="VIP · Your shared telemetry is visible to this fleet" Foreground="#FFD192" TextWrapping="Wrap"
                                            Visibility="{Binding IsVip, Converter={StaticResource BooleanVisibility}}" />
                                 <TextBlock Text="{Binding SharingNotice}" Foreground="#FFD192" TextWrapping="Wrap" />
+                                <Button Content="Leave fleet" Tag="{Binding Fleet}" Click="ChangeMembership" HorizontalAlignment="Left" Padding="10,4" Margin="0,7,0,0" />
                                 <TextBlock Text="ORDERS" Margin="0,15,0,6" Style="{StaticResource Section}" />
                                 <TextBlock Text="No active orders" Visibility="{Binding HasNoOrders, Converter={StaticResource BooleanVisibility}}"
                                            Foreground="{StaticResource Muted}" />

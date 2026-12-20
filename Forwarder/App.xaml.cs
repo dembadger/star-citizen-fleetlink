@@ -40,6 +40,10 @@ public partial class App : System.Windows.Application
             MainWindow = settings;
             settings.EnableFleetPanelControls();
             settings.FleetPanelRequested += ShowFleetPanel;
+            settings.LiveFleetPanelRequested += () =>
+            {
+                if (fleetPanel?.IsVisible != true) GetFleetPanel().Show();
+            };
             using var iconStream = GetResourceStream(new Uri("Assets/FleetLink.ico", UriKind.Relative))?.Stream
                 ?? throw new InvalidOperationException("FleetLink icon resource is missing.");
             using var sourceIcon = new System.Drawing.Icon(iconStream, System.Windows.Forms.SystemInformation.SmallIconSize);

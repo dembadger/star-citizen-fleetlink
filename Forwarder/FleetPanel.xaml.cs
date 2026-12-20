@@ -8,6 +8,7 @@ internal partial class FleetPanel : Window
 {
     private readonly FleetLinkWindow settings;
     private bool acknowledging;
+    private bool changingMembership;
 
     public FleetPanel(FleetLinkWindow settings)
     {
@@ -30,6 +31,7 @@ internal partial class FleetPanel : Window
             .Select(fleet => new
             {
                 fleet.Name,
+                Fleet = fleet,
                 Squad = string.IsNullOrWhiteSpace(fleet.SquadName) ? null : $"Squad · {fleet.SquadName}",
                 SharingNotice = fleet.SharingRequirementNotice,
                 fleet.IsVip,
@@ -44,10 +46,28 @@ internal partial class FleetPanel : Window
             .ToArray();
 
         Fleets.ItemsSource = fleets;
-        EmptyState.Visibility = fleets.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        EmptyState.Text = string.IsNullOrWhiteSpace(settings.FleetDiscoveryStatus)
-            ? "Join a live fleet in FleetLink to see its orders and shared telemetry."
-            : settings.FleetDiscoveryStatus;
+        DiscoveryView.Visibility = fleets.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        AvailableFleets.ItemsSource = fleets.Length == 0 ? settings.AvailableFleets : null;
+        EmptyState.Text = settings.FleetDiscoveryStatus;
+        if (fleets.Length == 0 && settings.AvailableFleets.Count == 0 && string.IsNullOrWhiteSpace(EmptyState.Text))
+            EmptyState.Text = "Pair FleetLink to see live fleets.";
+        EmptyState.Visibility = string.IsNullOrWhiteSpace(EmptyState.Text) ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private async void ChangeMembership(object sender, RoutedEventArgs e)
+    {
+        if (changingMembership || sender is not System.Windows.Controls.Button button) return;
+        var fleet = button.DataContext as DiscoverableFleet ?? button.Tag as DiscoverableFleet;
+        if (fleet is null) return;
+        changingMembership = true;
+        button.IsEnabled = false;
+        try { await settings.ChangeFleetMembershipAsync(fleet.Id); }
+        finally
+        {
+            changingMembership = false;
+            button.IsEnabled = true;
+            Refresh();
+        }
     }
 
     private async void Acknowledge(object sender, RoutedEventArgs e)
