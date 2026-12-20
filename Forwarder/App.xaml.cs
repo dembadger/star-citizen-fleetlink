@@ -38,6 +38,8 @@ public partial class App : System.Windows.Application
                 Icon = BitmapFrame.Create(new Uri("pack://application:,,,/Assets/FleetLink.ico"))
             };
             MainWindow = settings;
+            settings.EnableFleetPanelControls();
+            settings.FleetPanelRequested += ShowFleetPanel;
             using var iconStream = GetResourceStream(new Uri("Assets/FleetLink.ico", UriKind.Relative))?.Stream
                 ?? throw new InvalidOperationException("FleetLink icon resource is missing.");
             using var sourceIcon = new System.Drawing.Icon(iconStream, System.Windows.Forms.SystemInformation.SmallIconSize);
@@ -54,13 +56,7 @@ public partial class App : System.Windows.Application
             menu.Items.Add("Open FleetLink", null, (_, _) => ShowSettings());
             menu.Items.Add("About FleetLink Forwarder", null, (_, _) =>
                 System.Windows.MessageBox.Show($"FleetLink Forwarder\nBuild {BuildLabel()}", "About FleetLink Forwarder"));
-            menu.Items.Add("Open fleet panel", null, (_, _) =>
-            {
-                var panel = GetFleetPanel();
-                panel.Show();
-                if (panel.WindowState == WindowState.Minimized) panel.WindowState = WindowState.Normal;
-                panel.Activate();
-            });
+            menu.Items.Add("Open fleet panel", null, (_, _) => ShowFleetPanel());
             menu.Items.Add("Quit", null, async (_, _) => await QuitAsync());
             tray = new Forms.NotifyIcon
             {
@@ -100,6 +96,14 @@ public partial class App : System.Windows.Application
         panel.Closed += (_, _) => fleetPanel = null;
         fleetPanel = panel;
         return panel;
+    }
+
+    private void ShowFleetPanel()
+    {
+        var panel = GetFleetPanel();
+        panel.Show();
+        if (panel.WindowState == WindowState.Minimized) panel.WindowState = WindowState.Normal;
+        panel.Activate();
     }
 
     private void ShowSettings()
