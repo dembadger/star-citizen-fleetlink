@@ -67,6 +67,7 @@ jobs:
         shell: pwsh
         run: |
           $setup = Get-Item installer/BlipSetup.exe
+          Set-Content installer/fleetlink-org.json '{"websiteUrl":"https://org.example/","serverUrl":"https://api.org.example/"}'
           $data = Join-Path $env:LOCALAPPDATA 'FleetLinkForwarder'
           $null = New-Item -ItemType Directory -Path $data -Force
           $marker = Join-Path $data 'install-smoke-marker'
@@ -86,6 +87,8 @@ jobs:
             if (-not $app.WaitForExit(30000)) { throw "Installed Blip did not open" }
             if ($app.ExitCode -ne 0) { throw "Installed Blip exited with code $($app.ExitCode)" }
             if ((Get-Content $marker) -ne 'keep') { throw "Setup changed existing Forwarder data" }
+            $profile = Get-Content (Join-Path $data 'fleetlink-org.json') -Raw | ConvertFrom-Json
+            if ($profile.serverUrl -ne 'https://api.org.example/' -or $profile.websiteUrl -ne 'https://org.example/') { throw "Setup failed to provision the FleetLink URLs" }
           } finally {
             if (-not $app.HasExited) { $app.Kill() }
           }

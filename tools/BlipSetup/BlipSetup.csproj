@@ -12,6 +12,7 @@
     <Company>SettWorx</Company>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../dependencies/FleetLink/Desktop/PairingProfile.cs" Link="PairingProfile.cs" />
     <EmbeddedResource Include="$(VelopackSetupPath)" LogicalName="App.msi" />
   </ItemGroup>
 </Project>
