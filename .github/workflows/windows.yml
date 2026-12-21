@@ -1,4 +1,4 @@
-name: Windows FleetLink build
+name: Windows Blip build
 
 on:
   push:
@@ -6,6 +6,15 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version for the installer and update package'
+        default: '0.3.0-rc.4'
+        type: string
+      publish_release:
+        description: 'Publish the update feed and installer (main only)'
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -13,6 +22,8 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    env:
+      RC_VERSION: ${{ inputs.version || '0.3.0-rc.4' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -22,7 +33,11 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: dotnet run --project dependencies/FleetLink/Checks -c Release
-      - run: dotnet publish Forwarder -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -o package
+      - name: Validate the release candidate version
+        shell: pwsh
+        run: |
+          if ($env:RC_VERSION -cnotmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-rc\.[1-9][0-9]*$') { throw "Invalid RC version" }
+      - run: dotnet publish Forwarder -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:Version=$env:RC_VERSION -o package
       - name: Launch the Windows app with its bundled plugin
         shell: pwsh
         run: |
@@ -36,7 +51,41 @@ jobs:
           }
       - uses: actions/upload-artifact@v4
         with:
-          name: FleetLink-forwarder-win-x64
+          name: Blip-portable-win-x64
           path: package/
           if-no-files-found: error
           retention-days: 7
+      - run: dotnet tool install --global vpk --version 1.2.161
+      - run: vpk pack --packId Blip --packTitle Blip --packAuthors SettWorx --packVersion $env:RC_VERSION --packDir package --mainExe FleetLink.exe --channel org-rc --icon Forwarder/Assets/FleetLink.ico
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Blip-org-rc
+          path: |
+            Releases/*-Setup.exe
+            Releases/*-full.nupkg
+            Releases/releases.org-rc.json
+          if-no-files-found: error
+          retention-days: 14
+  release:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish_release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Blip-org-rc
+          path: release
+      - name: Publish the installer and update feed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RC_VERSION: ${{ inputs.version }}
+        run: |
+          set -eu
+          test -s release/releases.org-rc.json
+          test -s release/*-Setup.exe
+          test -s release/*-full.nupkg
+          gh release create "v$RC_VERSION" release/* --target "$GITHUB_SHA" --title "Blip $RC_VERSION" --generate-notes --draft --prerelease
+          gh release edit "v$RC_VERSION" --draft=false --prerelease
