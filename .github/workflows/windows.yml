@@ -89,6 +89,8 @@ jobs:
           } finally {
             if (-not $app.HasExited) { $app.Kill() }
           }
+          Copy-Item Releases/*-full.nupkg,Releases/releases.org-rc.json -Destination installer
+          Rename-Item installer/BlipSetup.exe Blip-Setup.exe
       - uses: actions/upload-artifact@v4
         with:
           name: Blip-org-rc
