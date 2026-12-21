@@ -42,6 +42,9 @@ jobs:
         shell: pwsh
         run: |
           if (-not (Test-Path package/FleetLink/FleetLink.Core.dll)) { throw "Bundled plugin missing" }
+          $legacy = Join-Path $env:LOCALAPPDATA 'FleetLinkForwarder'
+          $null = New-Item -ItemType Directory -Path $legacy -Force
+          Set-Content (Join-Path $legacy 'install-smoke-marker') 'keep'
           $app = Start-Process package/FleetLink.exe -ArgumentList '--smoke-test' -PassThru
           try {
             if (-not $app.WaitForExit(30000)) { throw "The FleetLink tray app did not open" }
@@ -68,10 +71,8 @@ jobs:
         run: |
           $setup = Get-Item installer/BlipSetup.exe
           Set-Content installer/fleetlink-org.json '{"websiteUrl":"https://org.example/","serverUrl":"https://api.org.example/"}'
-          $data = Join-Path $env:LOCALAPPDATA 'FleetLinkForwarder'
-          $null = New-Item -ItemType Directory -Path $data -Force
+          $data = Join-Path $env:LOCALAPPDATA 'SettWorx/Blip'
           $marker = Join-Path $data 'install-smoke-marker'
-          Set-Content $marker 'keep'
           $installRoot = Join-Path $env:ProgramFiles 'SettWorx/Installer Smoke'
           $install = Start-Process $setup.FullName -ArgumentList "--silent --installto `"$installRoot`"" -PassThru
           $installLog = Join-Path $env:TEMP 'Blip-installer.log'

@@ -22,8 +22,8 @@ internal static class Program
             if (Directory.Exists(location) && Directory.EnumerateFileSystemEntries(location).Any() &&
                 !(File.Exists(Path.Combine(location, "Update.exe")) && File.Exists(Path.Combine(location, "current", "FleetLink.exe"))))
                 throw new IOException("Choose an empty folder or an existing Blip installation.");
-            FleetLink.Desktop.PairingProfile.ImportFromInstaller(
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FleetLinkForwarder"));
+            FleetLink.Forwarder.UserData.Migrate();
+            FleetLink.Desktop.PairingProfile.ImportFromInstaller(FleetLink.Forwarder.UserData.DirectoryPath);
 
             var package = Path.Combine(Path.GetTempPath(), $"{AppName}-{Guid.NewGuid():N}.msi");
             try

@@ -13,6 +13,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../dependencies/FleetLink/Desktop/PairingProfile.cs" Link="PairingProfile.cs" />
+    <Compile Include="../../Forwarder/UserData.cs" Link="UserData.cs" />
     <EmbeddedResource Include="$(VelopackSetupPath)" LogicalName="App.msi" />
   </ItemGroup>
 </Project>

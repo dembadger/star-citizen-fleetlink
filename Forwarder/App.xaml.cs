@@ -31,7 +31,8 @@ public partial class App : System.Windows.Application
 
         try
         {
-            var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FleetLinkForwarder");
+            UserData.Migrate();
+            var path = UserData.DirectoryPath;
             var gamePassphrases = GameTelemetryPassphrase.Create(() => settings);
             settings = new FleetLinkWindow(path, $"FleetLink Forwarder - {Environment.MachineName}", token => LocalFrames.ReadAsync(gamePassphrases, token),
                 embedded: true, showOrderAcknowledgement: false)
