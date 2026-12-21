@@ -41,6 +41,7 @@ public partial class App : System.Windows.Application
                 Icon = BitmapFrame.Create(new Uri("pack://application:,,,/Assets/FleetLink.ico"))
             };
             MainWindow = settings;
+            settings.EnableTelemetryPassphraseRetry(gamePassphrases.RetryPrompt);
             trayIcon = LoadTrayIcon("FleetLink.ico");
             if (e.Args.Contains("--smoke-test", StringComparer.Ordinal))
             {
