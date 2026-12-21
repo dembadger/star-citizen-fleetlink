@@ -73,7 +73,12 @@ jobs:
           Set-Content $marker 'keep'
           $installRoot = Join-Path $env:ProgramFiles 'SettWorx/Installer Smoke'
           $install = Start-Process $setup.FullName -ArgumentList "--silent --installto `"$installRoot`"" -PassThru
-          if (-not $install.WaitForExit(90000)) { throw "Blip Setup did not finish" }
+          $installLog = Join-Path $env:TEMP 'Blip-installer.log'
+          if (-not $install.WaitForExit(180000)) {
+            if (Test-Path $installLog) { Get-Content $installLog -Tail 100 }
+            throw "Setup did not finish"
+          }
+          if ($install.ExitCode -ne 0 -and (Test-Path $installLog)) { Get-Content $installLog -Tail 100 }
           if ($install.ExitCode -ne 0) { throw "Blip Setup exited with code $($install.ExitCode)" }
           $exe = Join-Path $installRoot 'current/FleetLink.exe'
           $app = Start-Process $exe -ArgumentList '--smoke-test' -PassThru

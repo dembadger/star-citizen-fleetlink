@@ -18,7 +18,7 @@ internal static class Program
             if (location is null) return 0;
             if (!Path.IsPathFullyQualified(location)) throw new IOException("Choose an absolute installation folder.");
             location = Path.TrimEndingDirectorySeparator(Path.GetFullPath(location));
-            if (location == Path.GetPathRoot(location)) throw new IOException("Choose a folder within the drive.");
+            if (location.Contains('"') || location == Path.GetPathRoot(location)) throw new IOException("Choose a folder within the drive.");
             if (Directory.Exists(location) && Directory.EnumerateFileSystemEntries(location).Any() &&
                 !(File.Exists(Path.Combine(location, "Update.exe")) && File.Exists(Path.Combine(location, "current", "FleetLink.exe"))))
                 throw new IOException("Choose an empty folder or an existing Blip installation.");
@@ -30,12 +30,13 @@ internal static class Program
                 using (var output = new FileStream(package, FileMode.CreateNew))
                     source.CopyTo(output);
 
-                var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "msiexec.exe")) { UseShellExecute = false };
-                start.ArgumentList.Add("/i");
-                start.ArgumentList.Add(package);
-                start.ArgumentList.Add($"VELOPACK_INSTALLDIR={location}");
-                if (quiet) start.ArgumentList.Add("/quiet");
-                start.ArgumentList.Add("/norestart");
+                var log = Path.Combine(Path.GetTempPath(), $"{AppName}-installer.log");
+                var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "msiexec.exe"))
+                {
+                    UseShellExecute = false,
+                    Arguments = $"/i \"{package}\" VELOPACK_INSTALLDIR=\"{location}\" /norestart /l*v \"{log}\""
+                        + (quiet ? " /quiet" : "")
+                };
                 using var installer = Process.Start(start) ?? throw new IOException("Windows Installer could not start.");
                 installer.WaitForExit();
                 return installer.ExitCode;
