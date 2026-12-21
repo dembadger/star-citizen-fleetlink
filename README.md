@@ -1,15 +1,19 @@
-# Star Citizen FleetLink Forwarder
+# Blip by SettWorx
 
 A Windows tray app that sends local Star Citizen or simulator telemetry to the KFSC Live board through the [shared FleetLink plugin](https://github.com/dembadger/star-citizen-fleetlink-plugin). It reads the loopback telemetry stream on port 2942. The plugin owns pairing, filtering, forwarding and reconnects.
 
 ## Get started
 
-1. Download the Windows x64 ZIP from a successful **Windows FleetLink build** in [Actions](https://github.com/dembadger/star-citizen-fleetlink/actions). Extract the entire ZIP and run `FleetLink.exe` with the `FleetLink` folder beside it.
+1. If you use the old Forwarder ZIP, choose **Quit** in its tray menu first. Download Blip's Windows x64 Setup.exe from [Releases](https://github.com/dembadger/star-citizen-fleetlink/releases) and run it. Blip uses the same Windows-user settings and pairing as the ZIP.
 2. If you are already paired with the standalone app, the pairing carries over. For a new pairing, enter the KFSC address and choose **Find server**. On the KFSC site, open **Live → Connect your game** to generate a one-time pairing code, then enter it in the app.
 3. Click **Start sharing**. Start the game with local telemetry enabled or start the simulator. When the app reports **Sending telemetry to FleetLink**, check that your readings appear on the KFSC Live board.
-4. Close the settings window to keep FleetLink running in the tray. Look for the amber forward-arrow icon. Double-click it to reopen settings, or choose **Quit** from its menu to stop sharing and exit.
+4. Close the settings window to keep Blip running in the tray. Its forward arrow is amber while sharing, grey while disconnected and red when sharing needs attention. Double-click it to reopen settings, or choose **Quit** to stop sharing and exit.
 
-Sharing starts paused each time you launch the app. Use **Pause sharing** to stop forwarding during a session. The companion uses a separate pairing so the site can distinguish the two apps. KFSC accepts one active source per member. If the companion is already forwarding, the standalone waits and retries.
+Blip can resume previously enabled sharing on startup. Use **Pause org sharing** or leave the fleet to stop the relevant stream. Azimuth has a separate pairing. Run one forwarding app per member.
+
+## Blip updates
+
+Installed copies check for app updates on startup and every four hours. Blip downloads available updates in the background and offers **Restart to update Blip** in the tray. A portable Actions build can still run from its extracted folder.
 
 ## Live fleet discovery
 

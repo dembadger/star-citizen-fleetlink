@@ -3,11 +3,15 @@
     <OutputType>WinExe</OutputType>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
+    <StartupObject>FleetLink.Forwarder.Program</StartupObject>
+    <Product>Blip</Product>
+    <Company>SettWorx</Company>
     <ApplicationIcon>Assets/FleetLink.ico</ApplicationIcon>
     <Version>0.3.0</Version>
     <SourceRevisionId Condition="'$(GITHUB_SHA)' != ''">$(GITHUB_SHA)</SourceRevisionId>
   </PropertyGroup>
   <ItemGroup><ProjectReference Include="../dependencies/FleetLink/Telemetry/Telemetry.csproj" /></ItemGroup>
-  <ItemGroup><Resource Include="Assets/FleetLink.ico" /></ItemGroup>
+  <ItemGroup><Resource Include="Assets/FleetLink*.ico" /></ItemGroup>
+  <ItemGroup><PackageReference Include="Velopack" Version="1.2.161" /></ItemGroup>
   <Import Project="../dependencies/FleetLink/Bundle.targets" />
 </Project>

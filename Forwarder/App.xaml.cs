@@ -14,6 +14,8 @@ public partial class App : System.Windows.Application
     private FleetLinkWindow? settings;
     private FleetPanel? fleetPanel;
     private System.Drawing.Icon? trayIcon;
+    private System.Drawing.Icon? offlineIcon;
+    private System.Drawing.Icon? errorIcon;
     private bool exiting;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -29,19 +31,18 @@ public partial class App : System.Windows.Application
 
         try
         {
-            var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FleetLinkForwarder");
+            UserData.Migrate();
+            var path = UserData.DirectoryPath;
             var gamePassphrases = GameTelemetryPassphrase.Create(() => settings);
             settings = new FleetLinkWindow(path, $"FleetLink Forwarder - {Environment.MachineName}", token => LocalFrames.ReadAsync(gamePassphrases, token),
                 embedded: true, showOrderAcknowledgement: false)
             {
-                Title = $"FleetLink Forwarder · {BuildLabel()}",
+                Title = $"Blip by SettWorx · {BuildLabel()}",
                 Icon = BitmapFrame.Create(new Uri("pack://application:,,,/Assets/FleetLink.ico"))
             };
             MainWindow = settings;
-            using var iconStream = GetResourceStream(new Uri("Assets/FleetLink.ico", UriKind.Relative))?.Stream
-                ?? throw new InvalidOperationException("FleetLink icon resource is missing.");
-            using var sourceIcon = new System.Drawing.Icon(iconStream, System.Windows.Forms.SystemInformation.SmallIconSize);
-            trayIcon = (System.Drawing.Icon)sourceIcon.Clone();
+            settings.EnableTelemetryPassphraseRetry(gamePassphrases.RetryPrompt);
+            trayIcon = LoadTrayIcon("FleetLink.ico");
             if (e.Args.Contains("--smoke-test", StringComparer.Ordinal))
             {
                 settings.Show();
@@ -50,10 +51,12 @@ public partial class App : System.Windows.Application
                 panel.Show();
                 return;
             }
+            offlineIcon = LoadTrayIcon("FleetLink-Offline.ico");
+            errorIcon = LoadTrayIcon("FleetLink-Error.ico");
             var menu = new Forms.ContextMenuStrip();
-            menu.Items.Add("Open FleetLink", null, (_, _) => ShowSettings());
-            menu.Items.Add("About FleetLink Forwarder", null, (_, _) =>
-                System.Windows.MessageBox.Show($"FleetLink Forwarder\nBuild {BuildLabel()}", "About FleetLink Forwarder"));
+            menu.Items.Add("Open Blip", null, (_, _) => ShowSettings());
+            menu.Items.Add("About Blip", null, (_, _) =>
+                System.Windows.MessageBox.Show($"Blip by SettWorx\nBuild {BuildLabel()}", "About Blip"));
             menu.Items.Add("Open fleet panel", null, (_, _) =>
             {
                 var panel = GetFleetPanel();
@@ -64,24 +67,48 @@ public partial class App : System.Windows.Application
             menu.Items.Add("Quit", null, async (_, _) => await QuitAsync());
             tray = new Forms.NotifyIcon
             {
-                Text = "FleetLink Forwarder",
+                Text = "Blip",
                 Icon = trayIcon,
                 Visible = true,
                 ContextMenuStrip = menu
             };
             tray.DoubleClick += (_, _) => ShowSettings();
+            settings.SharingStatusChanged += RefreshTrayStatus;
+            RefreshTrayStatus();
             settings.UpdateAvailable += () =>
-                tray.ShowBalloonTip(5000, "FleetLink plugin update", "Open FleetLink to install it.", Forms.ToolTipIcon.Info);
+                tray.ShowBalloonTip(5000, "FleetLink plugin update", "Open Blip to install it.", Forms.ToolTipIcon.Info);
             settings.FleetsAvailable += names =>
                 tray.ShowBalloonTip(5000, "FleetLink · live fleets", names, Forms.ToolTipIcon.Info);
+            InitializeUpdates(menu);
             ShowSettings();
         }
         catch (Exception error)
         {
             if (!e.Args.Contains("--smoke-test", StringComparer.Ordinal))
-                System.Windows.MessageBox.Show(error.Message, "FleetLink startup");
+                System.Windows.MessageBox.Show(error.Message, "Blip startup");
             Shutdown(1);
         }
+    }
+
+    private static System.Drawing.Icon LoadTrayIcon(string name)
+    {
+        using var stream = GetResourceStream(new Uri($"Assets/{name}", UriKind.Relative))?.Stream
+            ?? throw new InvalidOperationException($"Blip icon {name} is missing.");
+        using var icon = new System.Drawing.Icon(stream, Forms.SystemInformation.SmallIconSize);
+        return (System.Drawing.Icon)icon.Clone();
+    }
+
+    private void RefreshTrayStatus()
+    {
+        if (exiting || tray is null || settings is null) return;
+        var (icon, label) = settings.SharingState switch
+        {
+            HostSharingState.Sharing => (trayIcon, "sharing"),
+            HostSharingState.Attention => (errorIcon, "sharing needs attention"),
+            _ => (offlineIcon, "telemetry disconnected")
+        };
+        tray.Icon = icon;
+        tray.Text = $"Blip · {label}";
     }
 
     private static string BuildLabel()
@@ -112,6 +139,7 @@ public partial class App : System.Windows.Application
     {
         if (exiting) return;
         exiting = true;
+        updateLifetime.Cancel();
         try { if (settings is not null) await settings.StopAsync(); }
         finally { Shutdown(); }
     }
@@ -125,6 +153,9 @@ public partial class App : System.Windows.Application
             tray.Dispose();
         }
         trayIcon?.Dispose();
+        offlineIcon?.Dispose();
+        errorIcon?.Dispose();
+        updateLifetime.Dispose();
         instance?.Dispose();
         base.OnExit(e);
     }

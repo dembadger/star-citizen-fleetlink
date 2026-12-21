@@ -1,4 +1,4 @@
-name: Windows FleetLink build
+name: Windows Blip build
 
 on:
   push:
@@ -6,6 +6,15 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version for the installer and update package'
+        default: '1.0.0-rc.1'
+        type: string
+      publish_release:
+        description: 'Publish the update feed and installer (main only)'
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -13,6 +22,8 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    env:
+      RC_VERSION: ${{ inputs.version || '1.0.0-rc.1' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -22,11 +33,18 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: dotnet run --project dependencies/FleetLink/Checks -c Release
-      - run: dotnet publish Forwarder -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -o package
+      - name: Validate the release candidate version
+        shell: pwsh
+        run: |
+          if ($env:RC_VERSION -cnotmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-rc\.[1-9][0-9]*)?$') { throw "Invalid RC version" }
+      - run: dotnet publish Forwarder -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:Version=$env:RC_VERSION -o package
       - name: Launch the Windows app with its bundled plugin
         shell: pwsh
         run: |
           if (-not (Test-Path package/FleetLink/FleetLink.Core.dll)) { throw "Bundled plugin missing" }
+          $legacy = Join-Path $env:LOCALAPPDATA 'FleetLinkForwarder'
+          $null = New-Item -ItemType Directory -Path $legacy -Force
+          Set-Content (Join-Path $legacy 'install-smoke-marker') 'keep'
           $app = Start-Process package/FleetLink.exe -ArgumentList '--smoke-test' -PassThru
           try {
             if (-not $app.WaitForExit(30000)) { throw "The FleetLink tray app did not open" }
@@ -36,7 +54,88 @@ jobs:
           }
       - uses: actions/upload-artifact@v4
         with:
-          name: FleetLink-forwarder-win-x64
+          name: Blip-portable-win-x64
           path: package/
           if-no-files-found: error
           retention-days: 7
+      - run: dotnet tool install --global vpk --version 1.2.161
+      - name: Package Windows installer with an upgradeable MSI version
+        shell: pwsh
+        run: |
+          # Windows Installer compares only three numeric components.
+          if ($env:RC_VERSION -notmatch '^(\d+)\.(\d+)\.(\d+)(?:-rc\.(\d+))?$') { throw "Invalid version" }
+          $sequence = if ($Matches[4]) { [int]$Matches[4] } else { 99 }
+          if (($Matches[4] -and $sequence -ge 99) -or [int]$Matches[3] -gt 654) { throw "Version exceeds Windows Installer build-number limits" }
+          $msiBuild = ([int]$Matches[3] * 100) + $sequence
+          $msiVersion = "$($Matches[1]).$($Matches[2]).$msiBuild"
+          Write-Host "Packaging $env:RC_VERSION with MSI product version $msiVersion"
+          vpk pack --packId Blip --packTitle Blip --packAuthors SettWorx --packVersion $env:RC_VERSION --packDir package --mainExe FleetLink.exe --channel org-rc --msi --instLocation PerMachine --runtime win-x64 --icon Forwarder/Assets/FleetLink.ico --msiVersion $msiVersion
+      - name: Package Blip Setup with a folder picker
+        shell: pwsh
+        run: |
+          $package = Get-ChildItem Releases/*.msi | Select-Object -First 1
+          dotnet publish tools/BlipSetup/BlipSetup.csproj -c Release -r win-x64 --self-contained true -p:DebugType=None "-p:Version=$env:RC_VERSION" "-p:VelopackSetupPath=$($package.FullName)" -o installer
+          if ($LASTEXITCODE -ne 0) { throw "Could not package Blip Setup" }
+      - name: Verify Windows setup and launch the installed app
+        shell: pwsh
+        run: |
+          $setup = Get-Item installer/BlipSetup.exe
+          Set-Content installer/fleetlink-org.json '{"websiteUrl":"https://org.example/","serverUrl":"https://api.org.example/"}'
+          $data = Join-Path $env:LOCALAPPDATA 'SettWorx/Blip'
+          $marker = Join-Path $data 'install-smoke-marker'
+          $installRoot = Join-Path $env:ProgramFiles 'SettWorx/Installer Smoke'
+          $install = Start-Process $setup.FullName -ArgumentList "--silent --installto `"$installRoot`"" -PassThru
+          $installLog = Join-Path $env:TEMP 'Blip-installer.log'
+          if (-not $install.WaitForExit(180000)) {
+            if (Test-Path $installLog) { Get-Content $installLog -Tail 100 }
+            throw "Setup did not finish"
+          }
+          if ($install.ExitCode -ne 0 -and (Test-Path $installLog)) { Get-Content $installLog -Tail 100 }
+          if ($install.ExitCode -ne 0) { throw "Blip Setup exited with code $($install.ExitCode)" }
+          $exe = Join-Path $installRoot 'current/FleetLink.exe'
+          $app = Start-Process $exe -ArgumentList '--smoke-test' -PassThru
+          try {
+            if (-not $app.WaitForExit(30000)) { throw "Installed Blip did not open" }
+            if ($app.ExitCode -ne 0) { throw "Installed Blip exited with code $($app.ExitCode)" }
+            if ((Get-Content $marker) -ne 'keep') { throw "Setup changed existing Forwarder data" }
+            $profile = Get-Content (Join-Path $data 'fleetlink-org.json') -Raw | ConvertFrom-Json
+            if ($profile.serverUrl -ne 'https://api.org.example/' -or $profile.websiteUrl -ne 'https://org.example/') { throw "Setup failed to provision the FleetLink URLs" }
+          } finally {
+            if (-not $app.HasExited) { $app.Kill() }
+          }
+          Copy-Item Releases/*-full.nupkg,Releases/releases.org-rc.json -Destination installer
+          Rename-Item installer/BlipSetup.exe Blip-Setup.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Blip-org-rc
+          path: |
+            installer/Blip-Setup.exe
+            installer/*-full.nupkg
+            installer/releases.org-rc.json
+          if-no-files-found: error
+          retention-days: 14
+  release:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.publish_release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Blip-org-rc
+          path: release
+      - name: Publish the installer and update feed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RC_VERSION: ${{ inputs.version }}
+        run: |
+          set -eu
+          test -s release/releases.org-rc.json
+          test -s release/*-Setup.exe
+          test -s release/*-full.nupkg
+          release_kind=()
+          if [[ "$RC_VERSION" == *-rc.* ]]; then release_kind=(--prerelease); fi
+          gh release create "v$RC_VERSION" release/* --target "$GITHUB_SHA" --title "Blip $RC_VERSION" --generate-notes "${release_kind[@]}" --draft
+          gh release edit "v$RC_VERSION" --draft=false

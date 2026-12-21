@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <ApplicationIcon>../../Forwarder/Assets/FleetLink.ico</ApplicationIcon>
+    <Product>Blip Setup</Product>
+    <Company>SettWorx</Company>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../dependencies/FleetLink/Desktop/PairingProfile.cs" Link="PairingProfile.cs" />
+    <Compile Include="../../Forwarder/UserData.cs" Link="UserData.cs" />
+    <EmbeddedResource Include="$(VelopackSetupPath)" LogicalName="App.msi" />
+  </ItemGroup>
+</Project>
