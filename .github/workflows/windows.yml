@@ -59,7 +59,17 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - run: dotnet tool install --global vpk --version 1.2.161
-      - run: vpk pack --packId Blip --packTitle Blip --packAuthors SettWorx --packVersion $env:RC_VERSION --packDir package --mainExe FleetLink.exe --channel org-rc --msi --instLocation PerMachine --runtime win-x64 --icon Forwarder/Assets/FleetLink.ico
+      - name: Package Windows installer with an upgradeable MSI version
+        shell: pwsh
+        run: |
+          # Windows Installer compares only three numeric components.
+          if ($env:RC_VERSION -notmatch '^(\d+)\.(\d+)\.(\d+)(?:-rc\.(\d+))?$') { throw "Invalid version" }
+          $sequence = if ($Matches[4]) { [int]$Matches[4] } else { 99 }
+          if (($Matches[4] -and $sequence -ge 99) -or [int]$Matches[3] -gt 654) { throw "Version exceeds Windows Installer build-number limits" }
+          $msiBuild = ([int]$Matches[3] * 100) + $sequence
+          $msiVersion = "$($Matches[1]).$($Matches[2]).$msiBuild"
+          Write-Host "Packaging $env:RC_VERSION with MSI product version $msiVersion"
+          vpk pack --packId Blip --packTitle Blip --packAuthors SettWorx --packVersion $env:RC_VERSION --packDir package --mainExe FleetLink.exe --channel org-rc --msi --instLocation PerMachine --runtime win-x64 --icon Forwarder/Assets/FleetLink.ico --msiVersion $msiVersion
       - name: Package Blip Setup with a folder picker
         shell: pwsh
         run: |
