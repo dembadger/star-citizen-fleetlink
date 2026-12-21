@@ -57,6 +57,26 @@ jobs:
           retention-days: 7
       - run: dotnet tool install --global vpk --version 1.2.161
       - run: vpk pack --packId Blip --packTitle Blip --packAuthors SettWorx --packVersion $env:RC_VERSION --packDir package --mainExe FleetLink.exe --channel org-rc --icon Forwarder/Assets/FleetLink.ico
+      - name: Verify Windows setup and launch the installed app
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem Releases/*-Setup.exe | Select-Object -First 1
+          $data = Join-Path $env:LOCALAPPDATA 'FleetLinkForwarder'
+          $null = New-Item -ItemType Directory -Path $data -Force
+          $marker = Join-Path $data 'install-smoke-marker'
+          Set-Content $marker 'keep'
+          $install = Start-Process $setup.FullName -ArgumentList '--silent' -PassThru
+          if (-not $install.WaitForExit(90000)) { throw "Blip Setup did not finish" }
+          if ($install.ExitCode -ne 0) { throw "Blip Setup exited with code $($install.ExitCode)" }
+          $exe = Join-Path $env:LOCALAPPDATA 'Blip/current/FleetLink.exe'
+          $app = Start-Process $exe -ArgumentList '--smoke-test' -PassThru
+          try {
+            if (-not $app.WaitForExit(30000)) { throw "Installed Blip did not open" }
+            if ($app.ExitCode -ne 0) { throw "Installed Blip exited with code $($app.ExitCode)" }
+            if ((Get-Content $marker) -ne 'keep') { throw "Setup changed existing Forwarder data" }
+          } finally {
+            if (-not $app.HasExited) { $app.Kill() }
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: Blip-org-rc
