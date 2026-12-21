@@ -9,7 +9,7 @@ on:
     inputs:
       version:
         description: 'Version for the installer and update package'
-        default: '0.3.0-rc.4'
+        default: '1.0.0-rc.1'
         type: string
       publish_release:
         description: 'Publish the update feed and installer (main only)'
@@ -23,7 +23,7 @@ jobs:
   build:
     runs-on: windows-latest
     env:
-      RC_VERSION: ${{ inputs.version || '0.3.0-rc.4' }}
+      RC_VERSION: ${{ inputs.version || '1.0.0-rc.1' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -36,7 +36,7 @@ jobs:
       - name: Validate the release candidate version
         shell: pwsh
         run: |
-          if ($env:RC_VERSION -cnotmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-rc\.[1-9][0-9]*$') { throw "Invalid RC version" }
+          if ($env:RC_VERSION -cnotmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-rc\.[1-9][0-9]*)?$') { throw "Invalid RC version" }
       - run: dotnet publish Forwarder -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:Version=$env:RC_VERSION -o package
       - name: Launch the Windows app with its bundled plugin
         shell: pwsh
@@ -56,19 +56,26 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - run: dotnet tool install --global vpk --version 1.2.161
-      - run: vpk pack --packId Blip --packTitle Blip --packAuthors SettWorx --packVersion $env:RC_VERSION --packDir package --mainExe FleetLink.exe --channel org-rc --icon Forwarder/Assets/FleetLink.ico
+      - run: vpk pack --packId Blip --packTitle Blip --packAuthors SettWorx --packVersion $env:RC_VERSION --packDir package --mainExe FleetLink.exe --channel org-rc --msi --instLocation PerMachine --runtime win-x64 --icon Forwarder/Assets/FleetLink.ico
+      - name: Package Blip Setup with a folder picker
+        shell: pwsh
+        run: |
+          $package = Get-ChildItem Releases/*.msi | Select-Object -First 1
+          dotnet publish tools/BlipSetup/BlipSetup.csproj -c Release -r win-x64 --self-contained true -p:DebugType=None "-p:Version=$env:RC_VERSION" "-p:VelopackSetupPath=$($package.FullName)" -o installer
+          if ($LASTEXITCODE -ne 0) { throw "Could not package Blip Setup" }
       - name: Verify Windows setup and launch the installed app
         shell: pwsh
         run: |
-          $setup = Get-ChildItem Releases/*-Setup.exe | Select-Object -First 1
+          $setup = Get-Item installer/BlipSetup.exe
           $data = Join-Path $env:LOCALAPPDATA 'FleetLinkForwarder'
           $null = New-Item -ItemType Directory -Path $data -Force
           $marker = Join-Path $data 'install-smoke-marker'
           Set-Content $marker 'keep'
-          $install = Start-Process $setup.FullName -ArgumentList '--silent' -PassThru
+          $installRoot = Join-Path $env:ProgramFiles 'SettWorx/Installer Smoke'
+          $install = Start-Process $setup.FullName -ArgumentList "--silent --installto `"$installRoot`"" -PassThru
           if (-not $install.WaitForExit(90000)) { throw "Blip Setup did not finish" }
           if ($install.ExitCode -ne 0) { throw "Blip Setup exited with code $($install.ExitCode)" }
-          $exe = Join-Path $env:LOCALAPPDATA 'Blip/current/FleetLink.exe'
+          $exe = Join-Path $installRoot 'current/FleetLink.exe'
           $app = Start-Process $exe -ArgumentList '--smoke-test' -PassThru
           try {
             if (-not $app.WaitForExit(30000)) { throw "Installed Blip did not open" }
@@ -81,9 +88,9 @@ jobs:
         with:
           name: Blip-org-rc
           path: |
-            Releases/*-Setup.exe
-            Releases/*-full.nupkg
-            Releases/releases.org-rc.json
+            installer/Blip-Setup.exe
+            installer/*-full.nupkg
+            installer/releases.org-rc.json
           if-no-files-found: error
           retention-days: 14
   release:
@@ -107,5 +114,7 @@ jobs:
           test -s release/releases.org-rc.json
           test -s release/*-Setup.exe
           test -s release/*-full.nupkg
-          gh release create "v$RC_VERSION" release/* --target "$GITHUB_SHA" --title "Blip $RC_VERSION" --generate-notes --draft --prerelease
-          gh release edit "v$RC_VERSION" --draft=false --prerelease
+          release_kind=()
+          if [[ "$RC_VERSION" == *-rc.* ]]; then release_kind=(--prerelease); fi
+          gh release create "v$RC_VERSION" release/* --target "$GITHUB_SHA" --title "Blip $RC_VERSION" --generate-notes "${release_kind[@]}" --draft
+          gh release edit "v$RC_VERSION" --draft=false
